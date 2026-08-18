@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AegisWipe - Secure Client-Side Data Sanitization Suite</title>
+    <meta name="description" content="AegisWipe is a premium, client-side web application for secure data wiping, file shredding, real-time hex viewing, Shannon entropy analysis, and physical disk sanitization simulation.">
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="glass-panel" id="mainHeader">
+            <div class="brand">
+                <i class="fa-solid fa-shield-halved brand-icon" id="brandIcon"></i>
+                <div class="brand-title" id="brandTitle">AEGIS<span>WIPE</span></div>
+            </div>
+            <div class="header-status" id="headerStatus">
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="statusText">Secure Sandboxed Engine</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Tabs Navigation -->
+        <nav class="tabs-nav" id="mainNavigation">
+            <button class="tab-btn active" id="tabBtnShredder" data-tab="tabShredder">
+                <i class="fa-solid fa-file-shield"></i> File Shredder
+            </button>
+            <button class="tab-btn" id="tabBtnSimulator" data-tab="tabSimulator">
+                <i class="fa-solid fa-compact-disc"></i> Disk Simulator
+            </button>
+            <button class="tab-btn" id="tabBtnEntropy" data-tab="tabEntropy">
+                <i class="fa-solid fa-chart-line"></i> Entropy Analyzer
+            </button>
+            <button class="tab-btn" id="tabBtnLibrary" data-tab="tabLibrary">
+                <i class="fa-solid fa-book-bookmark"></i> Standards Library
+            </button>
+        </nav>
+
+        <!-- Main App Grid -->
+        <div class="app-grid" id="mainAppGrid">
+            <!-- Sidebar Controls (shared across views as configuration) -->
+            <aside class="glass-panel controls-sidebar" id="configSidebar">
+                <div class="panel-title" id="sidebarTitle">
+                    <i class="fa-solid fa-sliders"></i> Configuration
+                </div>
+
+                <!-- Algorithm Selector -->
+                <div class="control-group" id="controlGroupAlgorithm">
+                    <label class="control-label" for="algoSelect">Sanitization Standard</label>
+                    <select class="select-custom" id="algoSelect">
+                        <option value="zero" selected>Zero Fill (1 Pass - Fast)</option>
+                        <option value="random">Random Fill (1 Pass)</option>
+                        <option value="dod">DoD 5220.22-M (3 Passes)</option>
+                        <option value="nist">NIST SP 800-88 R1 (Simulated/Purge)</option>
+                        <option value="gutmann">Gutmann Method (35 Passes - Extreme)</option>
+                    </select>
+                </div>
+
+                <!-- Custom Passes Slider (only enabled for customizable modes) -->
+                <div class="control-group range-slider-container" id="controlGroupPasses">
+                    <div class="slider-header">
+                        <span class="control-label">Override Passes</span>
+                        <span class="slider-value" id="passesVal">1</span>
+                    </div>
+                    <input type="range" id="passesSlider" class="slider-input" min="1" max="35" value="1">
+                </div>
+
+                <!-- Sim Rate Slider (for simulator tab) -->
+                <div class="control-group range-slider-container" id="controlGroupSpeed" style="display: none;">
+                    <div class="slider-header">
+                        <span class="control-label">Simulation Speed (RPM)</span>
+                        <span class="slider-value" id="speedVal">7200</span>
+                    </div>
+                    <input type="range" id="speedSlider" class="slider-input" min="1200" max="15000" step="600" value="7200">
+                </div>
+
+                <!-- Info Box detailing active selection -->
+                <div class="info-box" id="algoInfoBox">
+                    <div class="info-title" id="infoBoxTitle">
+                        <i class="fa-solid fa-circle-info"></i> Zero Fill
+                    </div>
+                    <p id="infoBoxDesc">Overwrites the addressable storage locations with a single character (normally 0x00). Fast, prevents simple software-based recovery tools, but vulnerable to hardware-level magnetic force microscopy forensics on older HDDs.</p>
+                </div>
+
+                <!-- Sanitization Safety Note -->
+                <div class="info-box" style="background: rgba(239, 68, 68, 0.05); border-color: rgba(239, 68, 68, 0.15); color: #fca5a5;">
+                    <div class="info-title" style="color: var(--color-danger);">
+                        <i class="fa-solid fa-shield-virus"></i> Sandbox Protocol
+                    </div>
+                    <p>Wiping is processed in Web Assembly / JavaScript memory. It cannot access physical clusters of your hard drive directly. Perfect for shredding files before sharing or archiving.</p>
+                </div>
+            </aside>
+
+            <!-- Active Viewport -->
+            <main class="glass-panel main-viewport" id="mainViewport">
+                
+                <!-- View 1: File Shredder -->
+                <section class="view-tab active" id="tabShredder">
+                    <div class="dropzone" id="fileDropzone">
+                        <i class="fa-solid fa-cloud-arrow-up dropzone-icon" id="dropzoneIcon"></i>
+                        <div class="dropzone-text" id="dropzoneText">
+                            <h3>Drag & Drop file to shred</h3>
+                            <p>or click to browse local storage (Max 50MB recommended)</p>
+                        </div>
+                        <input type="file" id="fileFileInput" style="display: none;">
+                    </div>
+
+                    <!-- File Info Badge (hidden by default) -->
+                    <div class="file-info-badge" id="fileInfoBadge" style="display: none;">
+                        <div class="file-meta">
+                            <span class="file-name" id="selectedFileName">sensitive-data.xlsx</span>
+                            <span class="file-size" id="selectedFileSize">1.2 MB</span>
+                        </div>
+                        <button class="btn-remove-file" id="btnRemoveFile" title="Remove File">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+
+                    <!-- Action Bar -->
+                    <div class="action-bar" id="shredderActions">
+                        <button class="btn-action" id="btnShred" disabled>
+                            <i class="fa-solid fa-biohazard"></i> Execute Shredding
+                        </button>
+                        <button class="btn-secondary" id="btnDownloadShredded" disabled>
+                            <i class="fa-solid fa-download"></i> Download Wiped File
+                        </button>
+                    </div>
+
+                    <!-- Progress Indicator -->
+                    <div class="progress-panel" id="shredProgressPanel" style="display: none;">
+                        <div class="progress-header">
+                            <span class="progress-label" id="shredProgressLabel">Overwriting pass 1/3...</span>
+                            <span class="progress-pct" id="shredProgressPct">33%</span>
+                        </div>
+                        <div class="progress-bar-outer">
+                            <div class="progress-bar-inner" id="shredProgressBar"></div>
+                        </div>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-val" id="statSpeed">0 MB/s</div>
+                                <div class="stat-lbl">Shredding Speed</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-val" id="statElapsed">0.0s</div>
+                                <div class="stat-lbl">Time Elapsed</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-val" id="statPasses">0 / 1</div>
+                                <div class="stat-lbl">Completed Passes</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hex Viewers (Original vs Overwritten) -->
+                    <div class="hex-panels-container" id="hexViewers">
+                        <div class="hex-box">
+                            <div class="hex-title">
+                                <i class="fa-solid fa-code"></i> Original File Binary (Hex)
+                            </div>
+                            <div class="hex-display" id="hexOriginal">
+                                <div class="hex-empty">Upload a file to inspect hex headers...</div>
+                            </div>
+                        </div>
+                        <div class="hex-box">
+                            <div class="hex-title">
+                                <i class="fa-solid fa-mask"></i> Sanitized Output Binary (Hex)
+                            </div>
+                            <div class="hex-display wiped-view" id="hexSanitized">
+                                <div class="hex-empty">Awaiting shredding cycle...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Operation Logs -->
+                    <div class="hex-box" id="shredLogContainer">
+                        <div class="hex-title">
+                            <i class="fa-solid fa-terminal"></i> Security Log Console
+                        </div>
+                        <div class="shredder-log" id="shredLog">
+                            <div class="log-entry"><span class="log-time">[12:00:00]</span> AegisWipe Sandboxed sanitization agent ready.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- View 2: Disk Simulator -->
+                <section class="view-tab" id="tabSimulator">
+                    <div class="simulator-layout">
+                        <!-- Canvas Visualizer -->
+                        <div class="disk-canvas-container">
+                            <canvas id="diskCanvas" width="480" height="480"></canvas>
+                            <div class="legend-bar">
+                                <div class="legend-item"><div class="legend-box legend-empty"></div><span>Empty / Bypassed</span></div>
+                                <div class="legend-item"><div class="legend-box legend-data"></div><span>Sensitive Data</span></div>
+                                <div class="legend-item"><div class="legend-box legend-writing"></div><span>Writing Overwrite</span></div>
+                                <div class="legend-item"><div class="legend-box legend-verifying"></div><span>Verifying</span></div>
+                                <div class="legend-item"><div class="legend-box legend-cleaned"></div><span>Sanitized</span></div>
+                                <div class="legend-item"><div class="legend-box legend-bad"></div><span>Bad Sector</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Sidebar control and stats specific to disk -->
+                        <div class="hex-box" style="gap: 1rem;">
+                            <div class="panel-title"><i class="fa-solid fa-gauge-high"></i> Disk Statistics</div>
+                            
+                            <div class="stats-grid" style="grid-template-columns: 1fr; gap: 0.75rem;">
+                                <div class="stat-item" style="text-align: left;">
+                                    <div class="stat-lbl">Drive Status</div>
+                                    <div class="stat-val" id="simDriveStatus" style="color: var(--color-danger);">Dirty (Active Data)</div>
+                                </div>
+                                <div class="stat-item" style="text-align: left;">
+                                    <div class="stat-lbl">Wiped Blocks</div>
+                                    <div class="stat-val" id="simWipedBlocks">0 / 400</div>
+                                </div>
+                                <div class="stat-item" style="text-align: left;">
+                                    <div class="stat-lbl">Write Performance</div>
+                                    <div class="stat-val" id="simWriteSpeed">0 MB/s</div>
+                                </div>
+                                <div class="stat-item" style="text-align: left;">
+                                    <div class="stat-lbl">Bypassed Bad Sectors</div>
+                                    <div class="stat-val" id="simBadSectors" style="color: var(--color-danger);">0</div>
+                                </div>
+                            </div>
+
+                            <div class="action-bar" style="flex-direction: column; width: 100%; gap: 0.75rem; margin-top: 1rem;">
+                                <button class="btn-action" id="btnSimStart" style="width: 100%;">
+                                    <i class="fa-solid fa-play"></i> Run Disk Scrub
+                                </button>
+                                <button class="btn-secondary" id="btnSimBadSector" style="width: 100%;">
+                                    <i class="fa-solid fa-circle-exclamation"></i> Inject Bad Sector
+                                </button>
+                                <button class="btn-secondary" id="btnSimReset" style="width: 100%;">
+                                    <i class="fa-solid fa-rotate-left"></i> Reset Drive
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Simulator Log -->
+                    <div class="hex-box">
+                        <div class="hex-title">
+                            <i class="fa-solid fa-terminal"></i> Disk Controller Console
+                        </div>
+                        <div class="shredder-log" id="simLog">
+                            <div class="log-entry"><span class="log-time">[12:00:00]</span> Physical SCSI emulator ready. Virtual platter partitioned into 400 clusters.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- View 3: Entropy Analyzer -->
+                <section class="view-tab" id="tabEntropy">
+                    <div class="entropy-container">
+                        <!-- Shannon Entropy Meter Card -->
+                        <div class="glass-panel entropy-card">
+                            <div class="panel-title" style="align-self: center;">
+                                <i class="fa-solid fa-shield-halved"></i> Shannon Entropy
+                            </div>
+                            
+                            <div class="entropy-meter">
+                                <canvas class="entropy-gauge-canvas" id="entropyGauge" width="160" height="160"></canvas>
+                                <div class="entropy-value" id="lblEntropyValue">0.00</div>
+                                <div class="entropy-rating" id="lblEntropyRating">Low</div>
+                            </div>
+
+                            <div class="info-box" style="margin-top: auto;">
+                                <div class="info-title"><i class="fa-solid fa-chart-pie"></i> Cryptographic Entropy</div>
+                                <p style="font-size: 0.8rem; line-height: 1.4;">Shannon entropy measures the randomness or unpredictability of data in bits per byte (max 8.00). Structured files (text, code) have low-to-medium entropy. High-security wiping creates uniform random distributions yielding an entropy close to 8.00, meaning it is mathematically indistinguishable from white noise.</p>
+                            </div>
+                        </div>
+
+                        <!-- Byte Frequency Canvas Histogram -->
+                        <div class="chart-canvas-container">
+                            <div class="hex-title" style="justify-content: space-between; align-items: center;">
+                                <span><i class="fa-solid fa-chart-column"></i> Byte Value Frequency Distribution (0x00 - 0xFF)</span>
+                                <span id="lblActiveChart" style="color: var(--color-primary); font-weight: bold;">Original File</span>
+                            </div>
+                            <canvas id="freqChart"></canvas>
+                            <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr);">
+                                <div class="stat-item">
+                                    <div class="stat-val" id="statUniqueBytes">0</div>
+                                    <div class="stat-lbl">Unique Bytes</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-val" id="statMostFreq">--</div>
+                                    <div class="stat-lbl">Most Frequent Byte</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-val" id="statUniformity">0.0%</div>
+                                    <div class="stat-lbl">Uniformity Metric</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- View 4: Standards Library -->
+                <section class="view-tab" id="tabLibrary">
+                    <div class="panel-title"><i class="fa-solid fa-graduation-cap"></i> Data Sanitization Standards</div>
+                    
+                    <div class="standards-grid" id="standardsGrid">
+                        <!-- Standard 1 -->
+                        <div class="standard-card">
+                            <div>
+                                <div class="standard-title">
+                                    <span>Zero Fill / Single Overwrite</span>
+                                    <span class="standard-passes-badge">1 Pass</span>
+                                </div>
+                                <p class="standard-desc">A simple sanitization method that replaces all addressable bytes on a storage medium with 0x00 characters. Perfect for flash memory and solid state storage that uses internal controller wear-leveling.</p>
+                            </div>
+                            <div class="standard-steps">
+                                <div class="step-item"><div class="step-num">1</div><span>Write 0x00 across target sectors</span></div>
+                                <div class="step-item"><div class="step-num">2</div><span>Verify overwrite success</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Standard 2 -->
+                        <div class="standard-card">
+                            <div>
+                                <div class="standard-title">
+                                    <span>Pseudorandom Overwrite</span>
+                                    <span class="standard-passes-badge">1 Pass</span>
+                                </div>
+                                <p class="standard-desc">Replaces all data blocks with high-entropy randomized bytes generated client-side. Unlike zero-fill, random-fill hides the fact that a wipe occurred by generating output looking like raw encrypted data.</p>
+                            </div>
+                            <div class="standard-steps">
+                                <div class="step-item"><div class="step-num">1</div><span>Write random bytes (0x00-0xFF)</span></div>
+                                <div class="step-item"><div class="step-num">2</div><span>Verify data randomized</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Standard 3 -->
+                        <div class="standard-card">
+                            <div>
+                                <div class="standard-title">
+                                    <span>DoD 5220.22-M (NISP)</span>
+                                    <span class="standard-passes-badge">3 Passes</span>
+                                </div>
+                                <p class="standard-desc">Defined by the US National Industrial Security Program. Overwrites sectors with zeros, then ones, then a random character, followed by a hardware verification pass. Prevents magnetic head forensic trace recovery.</p>
+                            </div>
+                            <div class="standard-steps">
+                                <div class="step-item"><div class="step-num">1</div><span>Write 0x00 (Fixed Zeroes)</span></div>
+                                <div class="step-item"><div class="step-num">2</div><span>Write 0xFF (Fixed Ones)</span></div>
+                                <div class="step-item"><div class="step-num">3</div><span>Write Random character & Verify</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Standard 4 -->
+                        <div class="standard-card">
+                            <div>
+                                <div class="standard-title">
+                                    <span>NIST SP 800-88 Rev 1</span>
+                                    <span class="standard-passes-badge">2 Passes</span>
+                                </div>
+                                <p class="standard-desc">The modern industry guideline developed by NIST. Recommends 'Clear' (basic software overwrite) or 'Purge' (low level firmware block erase like ATA Secure Erase). Our simulation performs a purge-level cycle with validation.</p>
+                            </div>
+                            <div class="standard-steps">
+                                <div class="step-item"><div class="step-num">1</div><span>Write 0x00 and verify</span></div>
+                                <div class="step-item"><div class="step-num">2</div><span>Perform random verification sweep</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Standard 5 -->
+                        <div class="standard-card">
+                            <div>
+                                <div class="standard-title">
+                                    <span>Gutmann Method</span>
+                                    <span class="standard-passes-badge">35 Passes</span>
+                                </div>
+                                <p class="standard-desc">Developed by Peter Gutmann and Colin Plumb. It executes 35 distinct passes, consisting of 4 random passes, followed by 27 passes writing specific magnetic frequency patterns, and finishing with 4 random passes.</p>
+                            </div>
+                            <div class="standard-steps">
+                                <div class="step-item"><div class="step-num">1</div><span>4 Random passes</span></div>
+                                <div class="step-item"><div class="step-num">2</div><span>27 Complex frequency patterns</span></div>
+                                <div class="step-item"><div class="step-num">3</div><span>4 Final Random passes & Verify</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- Footer -->
+        <footer>
+            AegisWipe Data Sanitization Engine | Built using Vanilla HTML5, CSS3 & ECMAScript. Fully Local & Safe.
+        </footer>
+    </div>
+
+    <!-- Application scripts -->
+    <script src="shredder.js"></script>
+    <script src="simulator.js"></script>
+    <script src="entropy.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
